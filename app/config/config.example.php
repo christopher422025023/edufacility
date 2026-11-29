@@ -1,5 +1,8 @@
 <?php
-// Salin file ini menjadi config.php lalu sesuaikan
+
+// Database Configuration Example
+// Copy this file to config.php and adjust the settings.
+
 define('DB_HOST', 'localhost');
 define('DB_NAME', 'edufacility');
 define('DB_USER', 'root');
