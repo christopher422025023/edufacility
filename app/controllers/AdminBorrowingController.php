@@ -1,5 +1,7 @@
+
 <?php
-// Admin: validasi pengajuan peminjaman (daftar, detail, setujui, tolak)
+
+// Admin: mengelola dan memvalidasi pengajuan peminjaman fasilitas.
 class AdminBorrowingController extends Controller
 {
     private Borrowing $borrowings;
@@ -9,35 +11,60 @@ class AdminBorrowingController extends Controller
     public function __construct()
     {
         Auth::requireRole('admin');
+
         $this->borrowings = new Borrowing();
         $this->details = new BorrowingDetail();
         $this->approvals = new Approval();
     }
 
-    // GET /admin-borrowing  (?status=pending|approved|rejected|returned|cancelled|all)
-    public function index()
+    // GET /admin-borrowing
+    // Menampilkan daftar pengajuan berdasarkan status.
+    public function index(): void
     {
-        $allowed = ['pending', 'approved', 'rejected', 'returned', 'cancelled', 'all'];
+        $allowedStatuses = [
+            'pending',
+            'approved',
+            'rejected',
+            'returned',
+            'cancelled',
+            'all'
+        ];
+
         $status = $_GET['status'] ?? 'pending';
-        if (!in_array($status, $allowed, true)) {
+
+        if (!in_array($status, $allowedStatuses, true)) {
             $status = 'pending';
         }
 
+        $list = $this->borrowings->listByStatus(
+            $status === 'all' ? null : $status
+        );
+
         $this->view('admin/borrowings/index', [
-            'list'   => $this->borrowings->listByStatus($status === 'all' ? null : $status),
+            'list'   => $list,
             'status' => $status,
-            'flash'  => $this->pullFlash(),
+            'flash'  => $this->pullFlash()
         ]);
     }
 
     // GET /admin-borrowing/detail/{id}
-    public function detail($id = 0)
+    // Menampilkan detail pengajuan peminjaman.
+    public function detail($id = 0): void
     {
-        $id = (int)$id;
+        $id = (int) $id;
+
+        if ($id <= 0) {
+            $this->notFound();
+            return;
+        }
+
         $borrowing = $this->borrowings->find($id);
+
         if (!$borrowing) {
             $this->notFound();
+            return;
         }
+
         $items = $this->details->byBorrowing($id);
 
         $this->view('admin/borrowings/detail', [
@@ -46,119 +73,211 @@ class AdminBorrowingController extends Controller
             'approval'  => $this->approvals->findByBorrowing($id),
             'conflicts' => $this->findConflicts($borrowing, $items),
             'csrf'      => $this->csrfToken(),
-            'flash'     => $this->pullFlash(),
+            'flash'     => $this->pullFlash()
         ]);
     }
 
     // POST /admin-borrowing/approve/{id}
-    public function approve($id = 0)
+    public function approve($id = 0): void
     {
-        $this->decide((int)$id, 'approved');
+        $this->decide((int) $id, 'approved');
     }
 
     // POST /admin-borrowing/reject/{id}
-    public function reject($id = 0)
+    public function reject($id = 0): void
     {
-        $this->decide((int)$id, 'rejected');
+        $this->decide((int) $id, 'rejected');
     }
 
+    // Memproses keputusan admin terhadap pengajuan.
     private function decide(int $id, string $decision): void
     {
         if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
             http_response_code(405);
-            exit('Metode tidak diizinkan');
+            exit('Metode tidak diizinkan.');
         }
+
         $back = "admin-borrowing/detail/$id";
 
-        if (!$this->checkCsrf()) {
-            $this->flash('danger', 'Sesi formulir tidak valid, silakan coba lagi.');
-            $this->redirect($back);
+        if ($id <= 0) {
+            $this->notFound();
+            return;
         }
 
+        // Pastikan keputusan hanya approve atau reject.
+        if (!in_array($decision, ['approved', 'rejected'], true)) {
+            http_response_code(400);
+            exit('Keputusan tidak valid.');
+        }
+
+        // Validasi CSRF.
+        if (!$this->checkCsrf()) {
+            $this->flash(
+                'danger',
+                'Sesi formulir tidak valid. Silakan coba kembali.'
+            );
+
+            $this->redirect($back);
+            return;
+        }
+
+        // Periksa keberadaan pengajuan.
         $borrowing = $this->borrowings->find($id);
+
         if (!$borrowing) {
             $this->notFound();
+            return;
         }
-        // Aturan transisi status: hanya pending yang boleh diputuskan
+
+        // Hanya pengajuan pending yang dapat diproses.
         if ($borrowing['status'] !== 'pending') {
-            $this->flash('warning', 'Pengajuan ini sudah diproses sebelumnya.');
+            $this->flash(
+                'warning',
+                'Pengajuan ini sudah diproses sebelumnya.'
+            );
+
             $this->redirect($back);
+            return;
         }
 
+        // Validasi catatan admin.
         $note = trim($_POST['note'] ?? '');
+
         if ($decision === 'rejected' && $note === '') {
-            $this->flash('danger', 'Catatan wajib diisi saat menolak pengajuan.');
+            $this->flash(
+                'danger',
+                'Catatan wajib diisi saat menolak pengajuan.'
+            );
+
             $this->redirect($back);
-        }
-        if (strlen($note) > 500) {
-            $this->flash('danger', 'Catatan maksimal 500 karakter.');
-            $this->redirect($back);
+            return;
         }
 
-        // Cek bentrok sekali lagi sebelum menyetujui
+        if (strlen($note) > 500) {
+            $this->flash(
+                'danger',
+                'Catatan maksimal 500 karakter.'
+            );
+
+            $this->redirect($back);
+            return;
+        }
+
+        // Periksa ulang bentrok jadwal sebelum menyetujui.
         if ($decision === 'approved') {
-            $conflicts = $this->findConflicts($borrowing, $this->details->byBorrowing($id));
-            if ($conflicts) {
-                $this->flash('danger', 'Tidak bisa disetujui, jadwal bentrok pada: ' . implode(', ', $conflicts));
+            $items = $this->details->byBorrowing($id);
+            $conflicts = $this->findConflicts($borrowing, $items);
+
+            if (!empty($conflicts)) {
+                $this->flash(
+                    'danger',
+                    'Pengajuan tidak dapat disetujui karena jadwal bentrok: '
+                    . implode(', ', $conflicts)
+                );
+
                 $this->redirect($back);
+                return;
             }
         }
 
-        $ok = $this->approvals->decide($id, (int)Auth::user()['id'], $decision, $note !== '' ? $note : null);
+        // Simpan keputusan admin.
+        $user = Auth::user();
+
+        $ok = $this->approvals->decide(
+            $id,
+            (int) $user['id'],
+            $decision,
+            $note !== '' ? $note : null
+        );
+
         if ($ok) {
-            $this->flash('success', $decision === 'approved' ? 'Pengajuan disetujui.' : 'Pengajuan ditolak.');
+            $message = $decision === 'approved'
+                ? 'Pengajuan berhasil disetujui.'
+                : 'Pengajuan berhasil ditolak.';
+
+            $this->flash('success', $message);
         } else {
-            $this->flash('danger', 'Gagal menyimpan keputusan, silakan coba lagi.');
+            $this->flash(
+                'danger',
+                'Gagal menyimpan keputusan. Silakan coba kembali.'
+            );
         }
+
         $this->redirect('admin-borrowing');
     }
 
-    // Daftar nama fasilitas yang jadwalnya bentrok dengan pengajuan lain
+    // Mengambil nama fasilitas yang mengalami bentrok jadwal.
     private function findConflicts(array $borrowing, array $items): array
     {
-        $names = [];
+        $conflicts = [];
+
         foreach ($items as $item) {
-            if ($this->borrowings->hasConflict(
-                (int)$item['facility_id'],
+            $hasConflict = $this->borrowings->hasConflict(
+                (int) $item['facility_id'],
                 $borrowing['borrow_date'],
                 $borrowing['start_time'],
                 $borrowing['end_time'],
-                (int)$borrowing['id']
-            )) {
-                $names[] = $item['facility_name'];
+                (int) $borrowing['id']
+            );
+
+            if ($hasConflict) {
+                $conflicts[] = $item['facility_name'];
             }
         }
-        return $names;
+
+        return array_unique($conflicts);
     }
 
+    // Membuat token CSRF.
     private function csrfToken(): string
     {
         if (empty($_SESSION['csrf'])) {
             $_SESSION['csrf'] = bin2hex(random_bytes(32));
         }
+
         return $_SESSION['csrf'];
     }
 
+    // Memvalidasi token CSRF.
     private function checkCsrf(): bool
     {
-        return hash_equals($_SESSION['csrf'] ?? '', $_POST['csrf'] ?? '');
+        $sessionToken = $_SESSION['csrf'] ?? '';
+        $submittedToken = $_POST['csrf'] ?? '';
+
+        if (!is_string($sessionToken) || !is_string($submittedToken)) {
+            return false;
+        }
+
+        if ($sessionToken === '' || $submittedToken === '') {
+            return false;
+        }
+
+        return hash_equals($sessionToken, $submittedToken);
     }
 
+    // Menyimpan notifikasi sementara.
     private function flash(string $type, string $message): void
     {
-        $_SESSION['flash'] = ['type' => $type, 'message' => $message];
+        $_SESSION['flash'] = [
+            'type' => $type,
+            'message' => $message
+        ];
     }
 
+    // Mengambil dan menghapus notifikasi.
     private function pullFlash(): ?array
     {
-        $f = $_SESSION['flash'] ?? null;
+        $flash = $_SESSION['flash'] ?? null;
+
         unset($_SESSION['flash']);
-        return $f;
+
+        return $flash;
     }
 
+    // Menghentikan proses jika pengajuan tidak ditemukan.
     private function notFound(): void
     {
         http_response_code(404);
-        exit('Pengajuan tidak ditemukan');
+        exit('Pengajuan tidak ditemukan.');
     }
 }
