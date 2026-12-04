@@ -3,12 +3,11 @@
 <h3>Riwayat Peminjaman</h3>
 
 <?php
-$list = $list ?? [];
+$list  = $list ?? [];
 $flash = $flash ?? null;
-$csrf = $csrf ?? '';
 ?>
 
-<?php if (!empty($flash)): ?>
+<?php if ($flash): ?>
     <div class="alert alert-<?= htmlspecialchars($flash['type']) ?>">
         <?= htmlspecialchars($flash['message']) ?>
     </div>
@@ -32,18 +31,19 @@ $csrf = $csrf ?? '';
             <?php foreach ($list as $i => $b): ?>
                 <tr>
                     <td><?= $i + 1 ?></td>
-                    <td><?= htmlspecialchars($b['facility_names'] ?? '-') ?></td>
-                    <td><?= htmlspecialchars($b['borrow_date'] ?? '-') ?></td>
-                    <td><?= htmlspecialchars($b['start_time'] ?? '-') ?> - <?= htmlspecialchars($b['end_time'] ?? '-') ?></td>
-                    <td><?= htmlspecialchars($b['status'] ?? '-') ?></td>
+                    <td><?= htmlspecialchars($b['facility_names']) ?></td>
+                    <td><?= htmlspecialchars($b['borrow_date']) ?></td>
+                    <td><?= htmlspecialchars($b['start_time']) ?> - <?= htmlspecialchars($b['end_time']) ?></td>
+                    <td><?= htmlspecialchars($b['status']) ?></td>
                     <td>
-                        <a href="<?= BASE_URL ?>/borrowing/detail/<?= (int)$b['id'] ?>" class="btn btn-sm btn-info">Detail</a>
+                        <a href="<?= BASE_URL ?>/borrowing/detail/<?= (int)$b['id'] ?>"
+                           class="btn btn-sm btn-info">Detail</a>
 
                         <?php if ($b['status'] === 'pending'): ?>
                             <form method="POST" action="<?= BASE_URL ?>/borrowing/cancel/<?= (int)$b['id'] ?>"
                                   style="display:inline"
                                   onsubmit="return confirm('Batalkan peminjaman ini?')">
-                                <input type="hidden" name="csrf" value="<?= htmlspecialchars($csrf) ?>">
+                                <input type="hidden" name="csrf" value="<?= htmlspecialchars($csrf ?? '') ?>">
                                 <button type="submit" class="btn btn-sm btn-danger">Batalkan</button>
                             </form>
                         <?php endif; ?>
