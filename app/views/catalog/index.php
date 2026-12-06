@@ -1,54 +1,64 @@
+<?php
+$pageTitle = 'Katalog Fasilitas';
+require APP_PATH . '/views/layouts/header.php';
+$list = $facilities ?: [];
+?>
 
-<?php require APP_PATH . '/views/layouts/header.php'; ?>
+<h4 class="mt-3 mb-3">Katalog Fasilitas</h4>
 
-<h3>Katalog Fasilitas</h3>
-
-<form method="GET" action="">
-    <input
-        type="text"
-        name="search"
-        placeholder="Cari fasilitas..."
-        value="<?= htmlspecialchars($_GET['search'] ?? '') ?>"
-    >
-
-    <select name="category">
-        <option value="">Semua Kategori</option>
-
-        <?php foreach ($categories as $category): ?>
-            <option
-                value="<?= $category['id'] ?>"
-                <?= (($_GET['category'] ?? '') == $category['id']) ? 'selected' : '' ?>
-            >
-                <?= htmlspecialchars($category['name']) ?>
-            </option>
-        <?php endforeach; ?>
-    </select>
-
-    <button type="submit">Cari</button>
+<form method="get" action="<?= BASE_URL ?>/catalog" class="row g-2 mb-4">
+    <div class="col-md-4">
+        <input type="text" name="q" class="form-control" placeholder="&#128269; Cari fasilitas..." value="<?= e($keyword) ?>">
+    </div>
+    <div class="col-md-3">
+        <select name="category" class="form-select">
+            <option value="">Semua kategori</option>
+            <?php foreach (($categories ?: []) as $c): ?>
+                <option value="<?= (int)$c['id'] ?>" <?= (int)$categoryId === (int)$c['id'] ? 'selected' : '' ?>><?= e($c['name']) ?></option>
+            <?php endforeach; ?>
+        </select>
+    </div>
+    <div class="col-md-3">
+        <select name="status" class="form-select">
+            <option value="">Semua status</option>
+            <option value="tersedia" <?= ($status ?? '') === 'tersedia' ? 'selected' : '' ?>>Tersedia</option>
+            <option value="tidak_tersedia" <?= ($status ?? '') === 'tidak_tersedia' ? 'selected' : '' ?>>Tidak tersedia</option>
+        </select>
+    </div>
+    <div class="col-md-2"><button type="submit" class="btn btn-dark w-100">Cari</button></div>
 </form>
 
-<div class="catalog-list">
-    <?php foreach ($facilities as $facility): ?>
-        <div class="facility-card">
+<?php if (!$list): ?>
+    <p class="text-muted">Fasilitas tidak ditemukan.</p>
+<?php endif; ?>
 
-            <?php if (!empty($facility['photo'])): ?>
-                <img
-                    src="<?= BASE_URL ?>/public/uploads/<?= htmlspecialchars($facility['photo']) ?>"
-                    alt="<?= htmlspecialchars($facility['name']) ?>"
-                    width="200"
-                >
-            <?php endif; ?>
-
-            <h4><?= htmlspecialchars($facility['name']) ?></h4>
-
-            <p>Lokasi: <?= htmlspecialchars($facility['location'] ?? '-') ?></p>
-
-            <p>Kapasitas: <?= htmlspecialchars((string) $facility['capacity']) ?></p>
-
-            <p><?= htmlspecialchars($facility['description'] ?? '-') ?></p>
-
-            <p>Status: <?= htmlspecialchars($facility['status']) ?></p>
-
+<div class="row g-3">
+    <?php foreach ($list as $f): ?>
+        <?php $available = $f['status'] === 'tersedia'; ?>
+        <div class="col-md-4">
+            <div class="card h-100">
+                <?php if (!empty($f['photo'])): ?>
+                    <img src="<?= BASE_URL ?>/uploads/<?= e($f['photo']) ?>" alt="<?= e($f['name']) ?>" style="height:160px;object-fit:cover">
+                <?php else: ?>
+                    <div class="placeholder-box" style="height:160px">Tanpa foto</div>
+                <?php endif; ?>
+                <div class="card-body">
+                    <h5 class="card-title"><?= e($f['name']) ?></h5>
+                    <p class="mb-1 text-muted"><?= e($f['category_name'] ?? '') ?> &middot; Kapasitas <?= (int)$f['capacity'] ?></p>
+                    <p class="mb-0"><?= e($f['location'] ?? '-') ?></p>
+                </div>
+                <div class="card-footer d-flex justify-content-between align-items-center">
+                    <?= status_badge($f['status']) ?>
+                    <div>
+                        <a class="btn btn-sm btn-outline-dark" href="<?= BASE_URL ?>/catalog/detail/<?= (int)$f['id'] ?>">Detail</a>
+                        <?php if ($available): ?>
+                            <a class="btn btn-sm btn-dark" href="<?= BASE_URL ?>/borrowing/create/<?= (int)$f['id'] ?>">Ajukan</a>
+                        <?php else: ?>
+                            <button type="button" class="btn btn-sm btn-dark" disabled>Ajukan</button>
+                        <?php endif; ?>
+                    </div>
+                </div>
+            </div>
         </div>
     <?php endforeach; ?>
 </div>

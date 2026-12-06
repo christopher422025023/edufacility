@@ -1,6 +1,4 @@
-
 <?php
-
 // Tabel: borrowing_details
 class BorrowingDetail
 {
@@ -11,35 +9,29 @@ class BorrowingDetail
         $this->db = Database::getConnection();
     }
 
-    // Menambahkan detail peminjaman
     public function add(int $borrowingId, int $facilityId, int $qty = 1)
     {
-        $query = "INSERT INTO borrowing_details
-                  (borrowing_id, facility_id, qty)
-                  VALUES
-                  (:borrowing_id, :facility_id, :qty)";
-
-        $stmt = $this->db->prepare($query);
-
+        $stmt = $this->db->prepare(
+            "INSERT INTO borrowing_details (borrowing_id, facility_id, quantity)
+             VALUES (:borrowing_id, :facility_id, :quantity)"
+        );
         return $stmt->execute([
             ':borrowing_id' => $borrowingId,
-            ':facility_id' => $facilityId,
-            ':qty' => $qty
+            ':facility_id'  => $facilityId,
+            ':quantity'     => $qty,
         ]);
     }
 
-    // Mengambil detail berdasarkan ID peminjaman
+    // Fasilitas pada sebuah pengajuan, sudah beserta nama fasilitas
     public function byBorrowing(int $borrowingId)
     {
-        $query = "SELECT * FROM borrowing_details
-                  WHERE borrowing_id = :borrowing_id";
-
-        $stmt = $this->db->prepare($query);
-
-        $stmt->execute([
-            ':borrowing_id' => $borrowingId
-        ]);
-
+        $stmt = $this->db->prepare(
+            "SELECT d.id, d.facility_id, d.quantity, d.note, f.name AS facility_name, f.location
+             FROM borrowing_details d
+             JOIN facilities f ON f.id = d.facility_id
+             WHERE d.borrowing_id = :borrowing_id"
+        );
+        $stmt->execute([':borrowing_id' => $borrowingId]);
         return $stmt->fetchAll(PDO::FETCH_ASSOC);
     }
 }
