@@ -2,26 +2,6 @@
 // Tabel: borrowings
 class Borrowing
 {
-    // Aturan transisi status: status baru => status sebelumnya yang diizinkan
-    // pending -> approved / rejected / cancelled, approved -> returned
-    const TRANSITIONS = [
-        'approved'  => ['pending'],
-        'rejected'  => ['pending'],
-        'cancelled' => ['pending'],
-        'returned'  => ['approved'],
-    ];
-
-    // Dipakai bersama: data pengajuan + data peminjam + nama fasilitas (digabung koma)
-    const BASE_SELECT = "SELECT b.*,
-                u.name AS user_name, u.email AS user_email, u.identity_number AS user_identity,
-                u.user_type, u.unit AS user_unit, u.phone AS user_phone,
-                (SELECT GROUP_CONCAT(f.name ORDER BY f.name SEPARATOR ', ')
-                   FROM borrowing_details d
-                   JOIN facilities f ON f.id = d.facility_id
-                  WHERE d.borrowing_id = b.id) AS facility_names
-            FROM borrowings b
-            JOIN users u ON u.id = b.user_id";
-
     private PDO $db;
 
     public function __construct()
@@ -29,14 +9,12 @@ class Borrowing
         $this->db = Database::getConnection();
     }
 
-    // Simpan header pengajuan, mengembalikan id baru (status awal: pending)
-    public function create(array $data)
+    // Simpan pengajuan baru (status default: pending). Mengembalikan id baru.
+    public function create(array $data): int
     {
         $stmt = $this->db->prepare(
-            "INSERT INTO borrowings
-                (user_id, borrow_date, start_time, end_time, participants, purpose, organization, advisor_name, attachment)
-             VALUES
-                (:user_id, :borrow_date, :start_time, :end_time, :participants, :purpose, :organization, :advisor_name, :attachment)"
+            "INSERT INTO borrowings (user_id, borrow_date, start_time, end_time, participants, purpose, organization, advisor_name, attachment)
+             VALUES (:user_id, :borrow_date, :start_time, :end_time, :participants, :purpose, :organization, :advisor_name, :attachment)"
         );
         $stmt->execute([
             ':user_id'      => $data['user_id'],
@@ -52,100 +30,118 @@ class Borrowing
         return (int)$this->db->lastInsertId();
     }
 
-    // Riwayat milik satu user, terbaru di atas
-    public function byUser(int $userId)
+    // Riwayat milik satu peminjam (terbaru di atas)
+    public function byUser(int $userId): array
     {
-        $stmt = $this->db->prepare(self::BASE_SELECT . " WHERE b.user_id = :user_id ORDER BY b.created_at DESC, b.id DESC");
-        $stmt->execute([':user_id' => $userId]);
+        $stmt = $this->db->prepare(
+            "SELECT b.id, b.borrow_date, b.start_time, b.end_time, b.status, b.created_at,
+                    GROUP_CONCAT(DISTINCT f.name ORDER BY f.name SEPARATOR ', ') AS facilities
+             FROM borrowings b
+             LEFT JOIN borrowing_details d ON d.borrowing_id = b.id
+             LEFT JOIN facilities f ON f.id = d.facility_id
+             WHERE b.user_id = :uid
+             GROUP BY b.id
+             ORDER BY b.created_at DESC, b.id DESC"
+        );
+        $stmt->execute([':uid' => $userId]);
         return $stmt->fetchAll();
     }
 
-    public function find(int $id)
+    // Satu pengajuan lengkap dengan data peminjam
+    public function find(int $id): ?array
     {
-        $stmt = $this->db->prepare(self::BASE_SELECT . " WHERE b.id = :id LIMIT 1");
+        $stmt = $this->db->prepare(
+            "SELECT b.*, u.name AS borrower_name, u.email, u.identity_number, u.user_type, u.unit
+             FROM borrowings b
+             JOIN users u ON u.id = b.user_id
+             WHERE b.id = :id"
+        );
         $stmt->execute([':id' => $id]);
         return $stmt->fetch() ?: null;
     }
 
-    // Pengajuan menunggu validasi (yang paling lama masuk di atas)
-    public function pending()
+    public function pending(): array
     {
         return $this->listByStatus('pending');
     }
 
-    // Daftar untuk admin; $status null = semua status
-    public function listByStatus(?string $status = null)
+    // Daftar untuk admin. $status = null untuk semua status.
+    public function listByStatus(?string $status): array
     {
-        if ($status === null) {
-            $stmt = $this->db->query(self::BASE_SELECT . " ORDER BY b.created_at DESC, b.id DESC");
-            return $stmt->fetchAll();
+        $sql = "SELECT b.id, b.borrow_date, b.start_time, b.end_time, b.status, b.created_at,
+                       u.name AS borrower_name, u.user_type,
+                       GROUP_CONCAT(DISTINCT f.name ORDER BY f.name SEPARATOR ', ') AS facilities
+                FROM borrowings b
+                JOIN users u ON u.id = b.user_id
+                LEFT JOIN borrowing_details d ON d.borrowing_id = b.id
+                LEFT JOIN facilities f ON f.id = d.facility_id";
+        $params = [];
+        if ($status !== null) {
+            $sql .= " WHERE b.status = :status";
+            $params[':status'] = $status;
         }
+        $sql .= " GROUP BY b.id, u.id ORDER BY b.created_at " . ($status === 'pending' ? 'ASC' : 'DESC') . ", b.id DESC";
 
-        $order = $status === 'pending' ? 'ASC' : 'DESC';
-        $stmt = $this->db->prepare(
-            self::BASE_SELECT . " WHERE b.status = :status ORDER BY b.created_at $order, b.id $order"
-        );
-        $stmt->execute([':status' => $status]);
+        $stmt = $this->db->prepare($sql);
+        $stmt->execute($params);
         return $stmt->fetchAll();
     }
 
-    // Ubah status sesuai aturan TRANSITIONS.
-    // Return false jika transisi tidak diizinkan (mis. membatalkan yang sudah approved).
     public function updateStatus(int $id, string $status)
     {
-        if (!isset(self::TRANSITIONS[$status])) {
-            throw new InvalidArgumentException("Status tidak valid: $status");
-        }
-        $from = self::TRANSITIONS[$status];
-        $marks = implode(',', array_fill(0, count($from), '?'));
-
-        $stmt = $this->db->prepare("UPDATE borrowings SET status = ? WHERE id = ? AND status IN ($marks)");
-        $stmt->execute(array_merge([$status, $id], $from));
-        return $stmt->rowCount() > 0;
+        $stmt = $this->db->prepare("UPDATE borrowings SET status = :status WHERE id = :id");
+        return $stmt->execute([':status' => $status, ':id' => $id]);
     }
 
-    // true jika fasilitas sudah dipakai (pending/approved) dan jamnya beririsan.
-    // $excludeId: abaikan pengajuan ini (dipakai admin saat memeriksa pengajuan yang sama).
-    public function hasConflict(int $facilityId, string $date, string $start, string $end, ?int $excludeId = null)
+    // true jika jadwal bentrok dengan pengajuan pending/approved lain pada fasilitas yang sama
+    public function hasConflict(int $facilityId, string $date, string $start, string $end, ?int $excludeId = null): bool
     {
         $sql = "SELECT COUNT(*)
-                  FROM borrowings b
-                  JOIN borrowing_details d ON d.borrowing_id = b.id
-                 WHERE d.facility_id = :facility_id
-                   AND b.borrow_date = :borrow_date
-                   AND b.status IN ('pending','approved')
-                   AND b.start_time < :end_time
-                   AND b.end_time > :start_time";
-        $params = [
-            ':facility_id' => $facilityId,
-            ':borrow_date' => $date,
-            ':end_time'    => $end,
-            ':start_time'  => $start,
-        ];
+                FROM borrowings b
+                JOIN borrowing_details d ON d.borrowing_id = b.id
+                WHERE d.facility_id = :fid
+                  AND b.borrow_date = :date
+                  AND b.status IN ('pending', 'approved')
+                  AND b.start_time < :end_time
+                  AND b.end_time > :start_time";
+        $params = [':fid' => $facilityId, ':date' => $date, ':start_time' => $start, ':end_time' => $end];
         if ($excludeId !== null) {
-            $sql .= " AND b.id <> :exclude_id";
-            $params[':exclude_id'] = $excludeId;
+            $sql .= " AND b.id <> :ex";
+            $params[':ex'] = $excludeId;
         }
-
         $stmt = $this->db->prepare($sql);
         $stmt->execute($params);
         return (int)$stmt->fetchColumn() > 0;
     }
 
-    // [['status' => 'pending', 'total' => 3], ...] (hanya status yang punya data)
-    public function countByStatus()
+    // [['status' => 'pending', 'total' => 3], ...]
+    public function countByStatus(): array
     {
-        return $this->db->query("SELECT status, COUNT(*) AS total FROM borrowings GROUP BY status")->fetchAll();
+        $stmt = $this->db->prepare("SELECT status, COUNT(*) AS total FROM borrowings GROUP BY status");
+        $stmt->execute();
+        return $stmt->fetchAll();
     }
 
-    // Untuk kartu "Disetujui Hari Ini" di dashboard admin
-    public function approvedToday()
+    // Laporan peminjaman pada rentang tanggal (borrow_date). $status = null untuk semua status.
+    public function report(string $from, string $to, ?string $status = null): array
     {
-        $stmt = $this->db->query(
-            "SELECT COUNT(*) FROM approvals
-              WHERE decision = 'approved'
-                AND decided_at >= CURDATE() AND decided_at < CURDATE() + INTERVAL 1 DAY"
-        );
-        return (int)$stmt->fetchColumn();
+        $sql = "SELECT b.id, b.borrow_date, b.start_time, b.end_time, b.status, b.purpose,
+                       u.name AS borrower_name, u.user_type, u.identity_number,
+                       GROUP_CONCAT(DISTINCT f.name ORDER BY f.name SEPARATOR ', ') AS facilities
+                FROM borrowings b
+                JOIN users u ON u.id = b.user_id
+                LEFT JOIN borrowing_details d ON d.borrowing_id = b.id
+                LEFT JOIN facilities f ON f.id = d.facility_id
+                WHERE b.borrow_date BETWEEN :from AND :to";
+        $params = [':from' => $from, ':to' => $to];
+        if ($status !== null) {
+            $sql .= " AND b.status = :status";
+            $params[':status'] = $status;
+        }
+        $sql .= " GROUP BY b.id, u.id ORDER BY b.borrow_date ASC, b.start_time ASC, b.id ASC";
+
+        $stmt = $this->db->prepare($sql);
+        $stmt->execute($params);
+        return $stmt->fetchAll();
     }
 }

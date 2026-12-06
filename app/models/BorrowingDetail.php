@@ -9,7 +9,6 @@ class BorrowingDetail
         $this->db = Database::getConnection();
     }
 
-    // Tambah satu fasilitas ke pengajuan (kolom di database: quantity)
     public function add(int $borrowingId, int $facilityId, int $qty = 1)
     {
         $stmt = $this->db->prepare(
@@ -23,17 +22,16 @@ class BorrowingDetail
         ]);
     }
 
-    // Fasilitas pada satu pengajuan, lengkap dengan nama fasilitasnya
+    // Fasilitas pada sebuah pengajuan, sudah beserta nama fasilitas
     public function byBorrowing(int $borrowingId)
     {
         $stmt = $this->db->prepare(
-            "SELECT d.*, f.name AS facility_name, f.location AS facility_location
-               FROM borrowing_details d
-               JOIN facilities f ON f.id = d.facility_id
-              WHERE d.borrowing_id = :borrowing_id
-              ORDER BY f.name"
+            "SELECT d.id, d.facility_id, d.quantity, d.note, f.name AS facility_name, f.location
+             FROM borrowing_details d
+             JOIN facilities f ON f.id = d.facility_id
+             WHERE d.borrowing_id = :borrowing_id"
         );
         $stmt->execute([':borrowing_id' => $borrowingId]);
-        return $stmt->fetchAll();
+        return $stmt->fetchAll(PDO::FETCH_ASSOC);
     }
 }

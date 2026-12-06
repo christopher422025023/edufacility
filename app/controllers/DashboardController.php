@@ -27,7 +27,10 @@ class DashboardController extends Controller
         $borrowings = new Borrowing();
 
         $this->view('dashboard/admin', [
-            'counts'  => $this->normalizeCounts($borrowings->countByStatus()),
+            'counts'  => $this->normalizeCounts($borrowings->countByStatus()) + [
+                'approved_today' => (new Approval())->countApprovedToday(),
+                'facilities'     => count((new Facility())->all()),
+            ],
             'pending' => array_slice($borrowings->pending(), 0, self::RECENT_LIMIT),
         ]);
     }

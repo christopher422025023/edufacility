@@ -53,7 +53,7 @@ class BorrowingController extends Controller
             if ($conflicts) {
                 $db->rollBack();
                 $this->renderForm($in, [
-                    'facility_ids' => 'Jadwal bentrok pada: ' . implode(', ', $conflicts) . '. Pilih waktu lain.',
+                    'conflict' => 'Jadwal bentrok: ' . implode(', ', $conflicts) . ' sudah dipinjam pada waktu tersebut. Pilih waktu lain.',
                 ], 422);
                 return;
             }
@@ -88,8 +88,23 @@ class BorrowingController extends Controller
     // GET /borrowing/history
     public function history()
     {
+        $status = $_GET['status'] ?? '';
+        $sort = ($_GET['sort'] ?? 'desc') === 'asc' ? 'asc' : 'desc';
+
+        $list = $this->borrowings->byUser((int)Auth::user()['id']);
+        if (in_array($status, ['pending', 'approved', 'rejected', 'returned', 'cancelled'], true)) {
+            $list = array_values(array_filter($list, fn($r) => $r['status'] === $status));
+        } else {
+            $status = '';
+        }
+        usort($list, fn($a, $b) => $sort === 'asc'
+            ? [$a['borrow_date'], $a['start_time']] <=> [$b['borrow_date'], $b['start_time']]
+            : [$b['borrow_date'], $b['start_time']] <=> [$a['borrow_date'], $a['start_time']]);
+
         $this->view('borrowing/history', [
-            'list'  => $this->borrowings->byUser((int)Auth::user()['id']),
+            'list'   => $list,
+            'status' => $status,
+            'sort'   => $sort,
             'csrf'  => $this->csrfToken(),
             'flash' => $this->pullFlash(),
         ]);
@@ -150,8 +165,13 @@ class BorrowingController extends Controller
             fn($f) => $f['status'] === 'tersedia'
         ));
 
+        // Mahasiswa mengisi peserta/organisasi/dosen pembina; staff & dosen memakai unit dari profil
+        $profile = (new User())->findById((int)Auth::user()['id']) ?: [];
+
         http_response_code($status);
         $this->view('borrowing/form', [
+            'isStudent'  => ($profile['user_type'] ?? 'mahasiswa') === 'mahasiswa',
+            'unit'       => $profile['unit'] ?? '',
             'facilities' => $available,
             'old'        => $old,
             'errors'     => $errors,
@@ -163,15 +183,19 @@ class BorrowingController extends Controller
     {
         $ids = array_filter(array_map('intval', (array)($_POST['facility_ids'] ?? [])), fn($v) => $v > 0);
 
+        // Hanya mahasiswa yang punya isian peserta, organisasi, dan dosen pembina
+        $profile = (new User())->findById((int)Auth::user()['id']) ?: [];
+        $student = ($profile['user_type'] ?? 'mahasiswa') === 'mahasiswa';
+
         return [
             'facility_ids' => array_values(array_unique($ids)),
             'borrow_date'  => trim($_POST['borrow_date'] ?? ''),
             'start_time'   => trim($_POST['start_time'] ?? ''),
             'end_time'     => trim($_POST['end_time'] ?? ''),
-            'participants' => trim($_POST['participants'] ?? ''),
+            'participants' => $student ? trim($_POST['participants'] ?? '') : '',
             'purpose'      => trim($_POST['purpose'] ?? ''),
-            'organization' => trim($_POST['organization'] ?? ''),
-            'advisor_name' => trim($_POST['advisor_name'] ?? ''),
+            'organization' => $student ? trim($_POST['organization'] ?? '') : '',
+            'advisor_name' => $student ? trim($_POST['advisor_name'] ?? '') : '',
             'attachment'   => trim($_POST['attachment'] ?? ''),
         ];
     }

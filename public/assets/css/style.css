@@ -1,1 +1,403 @@
-/* TODO: style tambahan di luar Bootstrap */
+/* EduFacility - tema berwarna (tata letak mengikuti wireframe) */
+:root {
+    --primary: #1e5fd8;
+    --primary-dark: #14439e;
+    --primary-soft: #e8f0ff;
+    --accent: #0f9f8f;
+    --ink: #1f2937;
+    --muted: #6b7280;
+    --line: #d5deee;
+    --bg: #f3f6fc;
+}
+
+body {
+    background: var(--bg);
+    color: var(--ink);
+    font-family: "Segoe UI", system-ui, -apple-system, Arial, sans-serif;
+    font-size: 14px;
+}
+
+a {
+    color: var(--primary);
+}
+
+a:hover {
+    color: var(--primary-dark);
+}
+
+/* Top bar + sidebar */
+.topbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    height: 52px;
+    padding: 0 18px;
+    background: linear-gradient(90deg, var(--primary-dark), var(--primary) 60%, var(--accent));
+    color: #fff;
+    box-shadow: 0 2px 6px rgba(20, 67, 158, .25);
+}
+
+.brand {
+    font-weight: 700;
+    font-size: 18px;
+    letter-spacing: .3px;
+    text-decoration: none;
+    color: #fff;
+}
+
+.brand:hover {
+    color: #fff;
+}
+
+.topbar .btn-outline-dark {
+    color: #fff;
+    border-color: rgba(255, 255, 255, .7);
+}
+
+.topbar .btn-outline-dark:hover,
+.topbar .btn-outline-dark.show {
+    background: rgba(255, 255, 255, .18);
+    color: #fff;
+    border-color: #fff;
+}
+
+.app-shell {
+    display: flex;
+    min-height: calc(100vh - 52px);
+}
+
+.sidebar {
+    width: 220px;
+    flex-shrink: 0;
+    background: #fff;
+    border-right: 1px solid var(--line);
+    padding: 14px 10px;
+}
+
+.sidebar ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.sidebar a {
+    display: block;
+    padding: 9px 14px;
+    margin-bottom: 4px;
+    text-decoration: none;
+    color: var(--ink);
+    border-radius: 8px;
+    border-left: 4px solid transparent;
+}
+
+.sidebar a:hover {
+    background: var(--primary-soft);
+}
+
+.sidebar a.active {
+    background: var(--primary-soft);
+    color: var(--primary-dark);
+    font-weight: 700;
+    border-left-color: var(--primary);
+}
+
+.app-content {
+    flex: 1;
+    min-width: 0;
+    padding: 8px 28px 32px;
+}
+
+.app-content-guest {
+    flex: none;
+    width: 100%;
+    max-width: 560px;
+    margin: 24px auto;
+}
+
+@media (max-width: 768px) {
+    .app-shell {
+        flex-direction: column;
+    }
+
+    .sidebar {
+        width: 100%;
+        border-right: 0;
+        border-bottom: 1px solid var(--line);
+    }
+
+    .sidebar ul {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px;
+    }
+
+    .sidebar a {
+        margin: 0;
+    }
+
+    .app-content {
+        padding: 8px 12px 24px;
+    }
+}
+
+h4,
+h5 {
+    color: var(--primary-dark);
+    font-weight: 700;
+}
+
+/* Komponen Bootstrap */
+.card {
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    box-shadow: 0 2px 8px rgba(30, 95, 216, .07);
+    overflow: hidden;
+}
+
+.card-header {
+    background: linear-gradient(90deg, var(--primary), var(--accent));
+    color: #fff;
+    border-bottom: 0;
+    font-weight: 700;
+}
+
+.card-footer {
+    background: #fff;
+    border-top: 1px solid var(--line);
+}
+
+.btn {
+    border-radius: 8px;
+}
+
+.btn-dark {
+    background: var(--primary);
+    border-color: var(--primary);
+    color: #fff;
+}
+
+.btn-dark:hover,
+.btn-dark:focus,
+.btn-dark:active {
+    background: var(--primary-dark) !important;
+    border-color: var(--primary-dark) !important;
+    color: #fff;
+}
+
+.btn-outline-dark {
+    color: var(--primary);
+    border-color: var(--primary);
+    background: #fff;
+}
+
+.btn-outline-dark:hover,
+.btn-outline-dark:active {
+    background: var(--primary) !important;
+    border-color: var(--primary) !important;
+    color: #fff !important;
+}
+
+.btn-dark:disabled,
+.btn-dark.disabled {
+    background: #9db6e8;
+    border-color: #9db6e8;
+}
+
+.form-control,
+.form-select {
+    border: 1px solid #bfcbe3;
+    border-radius: 8px;
+    background-color: #fff;
+}
+
+.form-control:focus,
+.form-select:focus {
+    border-color: var(--primary);
+    box-shadow: 0 0 0 .2rem rgba(30, 95, 216, .15);
+}
+
+.form-label {
+    font-weight: 600;
+    color: #374151;
+}
+
+.table {
+    background: #fff;
+    border-color: var(--line);
+    border-radius: 10px;
+    overflow: hidden;
+}
+
+.table thead th {
+    background: var(--primary-soft);
+    color: var(--primary-dark);
+    border-bottom: 2px solid var(--primary);
+}
+
+.table-hover tbody tr:hover {
+    background: #f7faff;
+}
+
+.nav-tabs .nav-link.active {
+    color: var(--primary-dark) !important;
+    border-bottom: 3px solid var(--primary);
+}
+
+.alert {
+    border-radius: 10px;
+}
+
+.dropdown-menu {
+    border-radius: 10px;
+    border: 1px solid var(--line);
+}
+
+/* Kartu ringkasan dashboard */
+.stat-card {
+    background: #fff;
+    border: 1px solid var(--line);
+    border-top: 5px solid var(--primary);
+    border-radius: 12px;
+    padding: 16px 12px;
+    text-align: center;
+    box-shadow: 0 2px 8px rgba(30, 95, 216, .07);
+    color: var(--muted);
+}
+
+.stat-card .num {
+    font-size: 32px;
+    font-weight: 800;
+    line-height: 1.1;
+    color: var(--primary);
+}
+
+.stat-amber {
+    border-top-color: #f59e0b;
+}
+
+.stat-amber .num {
+    color: #b45309;
+}
+
+.stat-green {
+    border-top-color: #16a34a;
+}
+
+.stat-green .num {
+    color: #15803d;
+}
+
+.stat-red {
+    border-top-color: #dc2626;
+}
+
+.stat-red .num {
+    color: #b91c1c;
+}
+
+.stat-blue {
+    border-top-color: #2563eb;
+}
+
+.stat-blue .num {
+    color: #1d4ed8;
+}
+
+.stat-teal {
+    border-top-color: #0f9f8f;
+}
+
+.stat-teal .num {
+    color: #0f766e;
+}
+
+/* Label status berwarna */
+.status {
+    display: inline-block;
+    padding: 3px 10px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 600;
+    background: #e5e7eb;
+    color: #374151;
+}
+
+.status-pending {
+    background: #fef3c7;
+    color: #92400e;
+}
+
+.status-approved,
+.status-tersedia {
+    background: #dcfce7;
+    color: #166534;
+}
+
+.status-rejected {
+    background: #fee2e2;
+    color: #991b1b;
+}
+
+.status-returned {
+    background: #dbeafe;
+    color: #1e40af;
+}
+
+.status-cancelled {
+    background: #e5e7eb;
+    color: #4b5563;
+}
+
+.status-tidak_tersedia {
+    background: #ffe4e6;
+    color: #9f1239;
+}
+
+.placeholder-box {
+    background: linear-gradient(135deg, var(--primary-soft), #d9f3ef);
+    color: var(--muted);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.conflict-box {
+    border: 2px dashed #f59e0b;
+    background: #fffbeb;
+    color: #92400e;
+    border-radius: 10px;
+    padding: 10px 14px;
+}
+
+details.inline-action summary {
+    list-style: none;
+    cursor: pointer;
+    display: inline-block;
+}
+
+details.inline-action summary::-webkit-details-marker {
+    display: none;
+}
+
+details.inline-action form {
+    min-width: 240px;
+    margin-top: 8px;
+}
+
+/* Cetak laporan: sembunyikan navigasi dan form filter */
+@media print {
+
+    .topbar,
+    .sidebar,
+    .no-print {
+        display: none !important;
+    }
+
+    .app-content {
+        padding: 0 !important;
+    }
+
+    body {
+        background: #fff;
+    }
+}

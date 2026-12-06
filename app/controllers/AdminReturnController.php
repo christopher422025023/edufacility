@@ -23,9 +23,12 @@ class AdminReturnController extends Controller
             $status = 'approved';
         }
 
+        $sort = ($_GET['sort'] ?? 'asc') === 'desc' ? 'desc' : 'asc';
+
         $this->view('admin/returns/index', [
-            'list'       => $this->returns->listForAdmin($status === 'all' ? null : $status),
+            'list'       => $this->returns->listForAdmin($status === 'all' ? null : $status, strtoupper($sort)),
             'status'     => $status,
+            'sort'       => $sort,
             'conditions' => self::CONDITIONS,
             'csrf'       => $this->csrfToken(),
             'flash'      => $this->pullFlash(),

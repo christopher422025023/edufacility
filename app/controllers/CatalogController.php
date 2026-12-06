@@ -18,11 +18,22 @@ class CatalogController extends Controller
         $keyword = mb_substr(trim($_GET['q'] ?? ''), 0, 100);
         $categoryId = (int)($_GET['category'] ?? 0);
 
+        $status = $_GET['status'] ?? '';
+        if (!in_array($status, ['tersedia', 'tidak_tersedia'], true)) {
+            $status = '';
+        }
+
+        $facilities = $this->facilities->all(
+            $keyword !== '' ? $keyword : null,
+            $categoryId > 0 ? $categoryId : null
+        );
+        if ($status !== '') {
+            $facilities = array_values(array_filter($facilities, fn($f) => $f['status'] === $status));
+        }
+
         $this->view('catalog/index', [
-            'facilities' => $this->facilities->all(
-                $keyword !== '' ? $keyword : null,
-                $categoryId > 0 ? $categoryId : null
-            ),
+            'facilities' => $facilities,
+            'status'     => $status,
             'categories' => $this->categories->all(),
             'keyword'    => $keyword,
             'categoryId' => $categoryId,
